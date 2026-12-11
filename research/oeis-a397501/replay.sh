@@ -18,7 +18,7 @@ trap 'rm -rf -- "$build"' EXIT
 mkdir -p "$build"/{sources,objects}/{OMAStatements,OMAReductions}
 cp "$statement" "$build/sources/OMAStatements/S_oeis_a397501.lean"
 cp "$reduction" "$build/sources/OMAReductions/R_oeis_a397501_R1.lean"
-for module in Folded Certificate Spectral Periodic; do
+for module in Folded Certificate ExpZeros Spectral Periodic; do
   cp "$case_dir/proof/$module.lean" "$build/sources/$module.lean"
 done
 cd "$fc"
@@ -30,7 +30,7 @@ lake env bash -euc '
   for module in OMAStatements/S_oeis_a397501 OMAReductions/R_oeis_a397501_R1; do
     lean --root="$build/sources" -o "$build/objects/$module.olean" "$build/sources/$module.lean"
   done
-  for module in Folded Certificate Spectral Periodic; do
+  for module in Folded Certificate ExpZeros Spectral Periodic; do
     lean -DwarningAsError=true --root="$build/sources" -o "$build/objects/$module.olean" "$build/sources/$module.lean"
     leanchecker --verbose "$module"
     printf "%s leanchecker exit 0\n" "$module"

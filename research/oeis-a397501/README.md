@@ -14,13 +14,15 @@ For a fixed odd row write `w_i = choose(2m+1,i)` for the lower half, and let `W`
 
 ## Fixed periods
 
-For every integer period $q\ge 1$, only finitely many odd Pascal rows admit a subset of weight one quarter of the row total that is a union of index classes modulo $q$. The mask of classes may vary with the row. The number of exceptional odd rows for a given $q$ is at most $(q-1)2^q$. The Lean theorem in `proof/Periodic.lean` verifies eventual exclusion. The finite bound below uses Rolle's theorem.
+Fix an integer period $q\ge1$ and a real ratio $p$ with $0<p<1$ and $p\ne1/2$. The odd rows in which a union of residue classes has weight $p$ times the row total lie in a finite set of size at most $(2^q-2)(q-1)$. The set of residue classes may vary from row to row. Lean verifies the bound for all such $p$, including $p=1/4$. The two constant masks never contribute.
 
 Let $U$ shift a vector of cyclic masses forward by one class. Write $M=I+U$ and $T=(I+U)(I+U^{-1})=MM^*$. The cyclic mass vector of row $2m+1$, shifted by $-m$, is $T^m v$ with $v=M\delta_0$. This follows by expanding $U^{-m}(I+U)^{2m+1}$.
 
-For a mask $b$, let $L_b$ give coefficient 3 to selected classes and −1 to all other classes. Its value on a row is four times the selected mass minus the total. The map $T$ is real symmetric and positive semidefinite. A vector in its kernel is killed by $M^*$, so it is orthogonal to $v=M\delta_0$. Accordingly $L_b(T^m v)$ is a linear combination of powers of at most $q$ distinct positive eigenvalues. At $m=0$ the value is the sum of the coefficients at classes 0 and 1, counted twice at the same class for $q=1$. That value belongs to $\{-2,2,6\}$, so the linear combination is nonzero.
+For a mask $b$, let $L_b$ have coefficient $1-p$ at selected classes and $-p$ elsewhere. Its observation is the selected mass minus $p$ times the total. The map $T$ is real symmetric and positive semidefinite. Its kernel is killed by $M^*$, so it is orthogonal to $v=M\delta_0$. The observation $L_b(T^m v)$ is therefore a linear combination of powers of at most $q$ distinct positive eigenvalues. At $m=0$ its value belongs to $\{-2p,1-2p,2-2p\}$, a set that excludes zero under the hypotheses.
 
-A nonzero combination of $k$ distinct positive real exponentials has at most $k-1$ real zeros. Divide by the least exponential and differentiate to obtain a nonzero combination with $k-1$ terms when $k\ge 2$. Rolle's theorem closes the induction. Translating a residue mask by $m$ preserves the set of all $2^q$ masks, so a union bound gives the stated bound on exceptional rows. Spectral decomposition here directly supplies positive bases. Exponential-sum recurrences for symmetric Boolean functions provide related context. [Castro and Medina, asymptotic behavior of symmetric Boolean functions](https://arxiv.org/abs/1101.4682)
+`proof/ExpZeros.lean` proves that a finite exponential sum with $k$ distinct real exponents and nonzero value at zero has at most $k-1$ distinct real zeros. The proof removes a term by exponential scaling, applies Rolle's theorem, and counts interleaved zeros. `proof/Spectral.lean` applies this to the powers of the positive eigenvalues. `proof/Periodic.lean` takes the union over nonconstant masks. This uses the standard exponential Chebyshev argument. [Rolle argument for exponential sums](https://mathoverflow.net/questions/83999/zeros-of-exponential-function) · [Related symmetric Boolean function recurrences](https://arxiv.org/abs/1101.4682)
+
+For rational $p$, [the cutoff proof](Threshold.md) uses the cyclotomic norm and the spectral gaps to give an explicit threshold of order $q^3\log q$ for fixed $p$. It also gives a sharper count using reflection symmetry and an exact census for quarter weights through period 16.
 
 The remaining cases involve general lower-half subset-sum collisions and quarter subsets with unrestricted index patterns.
 
@@ -32,6 +34,6 @@ Use the pinned Formal Conjectures checkout at `9097e2f90e66d2f6244209cb1c07f7120
 bash research/oeis-a397501/replay.sh /path/to/formal-conjectures
 ```
 
-The replay checks the two upstream Git blobs, compiles the four local Lean modules and replays them with `leanchecker`. The exact statements of the root interfaces retain the registered namespace.
+The replay checks the two upstream Git blobs, compiles the five local Lean modules and replays them with `leanchecker`. The exact statements of the root interfaces retain the registered namespace.
 
 Research prepared for Ranbaixin with Codex assistance. Sudharsan Rajendiran is credited in the upstream formal statement. This note records partial research.

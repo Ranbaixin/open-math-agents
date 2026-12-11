@@ -134,19 +134,134 @@ private theorem observation_formula (c : ZMod q → ℝ) (m : ℕ) :
   rw [← Nat.cast_smul_eq_nsmul ℝ, mul_smul_comm, LinearMap.smul_apply, map_smul, smul_eq_mul,
     move_mul, observe_delta, zero_add, neg_add_eq_sub]
 
-private def signs (b : ZMod q → Bool) (j : ZMod q) : ℝ := if b j then 3 else -1
+/-- Weight of the indices selected by a mask of residue classes in an odd row. -/
+noncomputable def residueWeight (m : ℕ) (b : ZMod q → Bool) : ℝ :=
+  ∑ j ∈ (range (2 * m + 2)).filter (fun j : ℕ ↦ b (j : ZMod q)),
+    ((2 * m + 1).choose j : ℝ)
 
-private theorem no_balance_eventually (b : ZMod q → Bool) :
-    ∀ᶠ m : ℕ in atTop,
-      (∑ j ∈ range (2 * m + 2), ((2 * m + 1).choose j : ℝ) *
-        signs b ((j : ZMod q) - (m : ZMod q))) ≠ 0 := by
-  have hstart : observe (signs b) (start (q := q)) ≠ 0 := by
-    rw [observe_start]
-    simp only [signs]
-    split_ifs <;> norm_num
-  filter_upwards [A397501Spectral.eventually_ne_zero_observation step step_symmetric
-    step_nonneg start start_kernel (observe (signs b)) hstart] with m hm
-  rwa [observation_formula] at hm
+private def ratioContrast (ρ : ℝ) (b : ZMod q → Bool) (j : ZMod q) : ℝ :=
+  if b j then 1 - ρ else -ρ
+
+private theorem row_total (m : ℕ) :
+    (∑ j ∈ range (2 * m + 2), ((2 * m + 1).choose j : ℝ)) = 2 ^ (2 * m + 1) := by
+  exact_mod_cast Nat.sum_range_choose (2 * m + 1)
+
+private theorem ratio_observation (ρ : ℝ) (b : ZMod q → Bool) (m : ℕ) :
+    observe (ratioContrast ρ (fun a ↦ b (a + (m : ZMod q)))) ((step ^ m) start) =
+      residueWeight m b - ρ * 2 ^ (2 * m + 1) := by
+  rw [observation_formula, residueWeight, sum_filter, ← row_total m, mul_sum, ← sum_sub_distrib]
+  apply sum_congr rfl
+  intro j hj
+  simp only [ratioContrast, sub_add_cancel]
+  split <;> ring
+
+private theorem initial_ratio_bias (ρ : ℝ) (b : ZMod q → Bool)
+    (h0 : 0 < ρ) (h1 : ρ < 1) (hh : ρ ≠ 1 / 2) :
+    observe (ratioContrast ρ b) start ≠ 0 := by
+  rw [observe_start]
+  simp only [ratioContrast]
+  split_ifs <;> intro h <;> first | linarith | exact hh (by linarith)
+
+/-- For any ratio strictly between zero and one other than one half, the odd
+rows with a residue-class subset of that ratio form a finite set. Its size
+is at most the number of nonconstant masks times the dimension minus one. -/
+theorem finite_ratio_rows_card_le (ρ : ℝ) (h0 : 0 < ρ) (h1 : ρ < 1)
+    (hh : ρ ≠ 1 / 2) :
+    ∃ z : Finset ℕ,
+      (∀ m, m ∈ z ↔ ∃ b : ZMod q → Bool, residueWeight m b = ρ * 2 ^ (2 * m + 1)) ∧
+      z.card ≤ (2 ^ q - 2) * (q - 1) := by
+  classical
+  have hz (b : ZMod q → Bool) :=
+    A397501Spectral.observation_zeros_lt_finrank step step_symmetric step_nonneg
+      start start_kernel (observe (ratioContrast ρ b)) (initial_ratio_bias ρ b h0 h1 hh)
+  choose roots mem_roots bound_roots using hz
+  let b0 : ZMod q → Bool := fun _ ↦ false
+  let b1 : ZMod q → Bool := fun _ ↦ true
+  let masks : Finset (ZMod q → Bool) := (univ.erase b0).erase b1
+  have hmem (b : ZMod q → Bool) : b ∈ masks ↔ b ≠ b0 ∧ b ≠ b1 := by
+    simp [masks, and_comm]
+  have hnot : b1 ≠ b0 := by
+    intro h
+    have hv := congrFun h (0 : ZMod q)
+    simp [b0, b1] at hv
+  have hmasks : masks.card = 2 ^ q - 2 := by
+    have hb0 : b0 ∈ (univ : Finset (ZMod q → Bool)) := mem_univ _
+    have hb1 : b1 ∈ (univ : Finset (ZMod q → Bool)).erase b0 :=
+      mem_erase.mpr ⟨hnot, mem_univ _⟩
+    dsimp only [masks]
+    rw [card_erase_of_mem hb1, card_erase_of_mem hb0, card_univ]
+    simp [ZMod.card, Nat.sub_sub]
+  refine ⟨masks.biUnion roots, ?_, ?_⟩
+  · intro m
+    rw [mem_biUnion]
+    constructor
+    · rintro ⟨b, hb, hm⟩
+      let translated : ZMod q → Bool := fun a ↦ b (a - (m : ZMod q))
+      refine ⟨translated, sub_eq_zero.mp ?_⟩
+      rw [← ratio_observation]
+      have hinverse : (fun a ↦ translated (a + (m : ZMod q))) = b := by
+        funext a
+        simp [translated]
+      rw [hinverse]
+      exact (mem_roots b m).mp hm
+    · rintro ⟨b, hb⟩
+      let shifted : ZMod q → Bool := fun a ↦ b (a + (m : ZMod q))
+      refine ⟨shifted, (hmem shifted).mpr ⟨?_, ?_⟩, (mem_roots shifted m).mpr ?_⟩
+      · intro h
+        have he : b = b0 := by
+          funext a
+          simpa [shifted, b0] using congrFun h (a - (m : ZMod q))
+        have hp : 0 < ρ * (2 : ℝ) ^ (2 * m + 1) := by positivity
+        rw [he] at hb
+        simp [residueWeight, b0] at hb
+        linarith
+      · intro h
+        have he : b = b1 := by
+          funext a
+          simpa [shifted, b1] using congrFun h (a - (m : ZMod q))
+        have hp : 0 < (2 : ℝ) ^ (2 * m + 1) := by positivity
+        rw [he] at hb
+        simp [residueWeight, b1, row_total] at hb
+        nlinarith [mul_pos (sub_pos.mpr h1) hp]
+      · exact (ratio_observation ρ b m).trans (sub_eq_zero.mpr hb)
+  · calc
+      (masks.biUnion roots).card ≤ masks.card * (q - 1) := by
+        apply card_biUnion_le_card_mul
+        intro b hb
+        have he : (roots b).card < q := by
+          simpa [E, finrank_euclideanSpace, ZMod.card] using bound_roots b
+        omega
+      _ = (2 ^ q - 2) * (q - 1) := by rw [hmasks]
+
+/-- Quantitative version of the fixed-period exclusion for quarter-weight blocks. -/
+theorem finite_quarter_rows_card_le :
+    ∃ z : Finset ℕ,
+      (∀ m, m ∈ z ↔ ∃ b : ZMod q → Bool,
+        (∑ j ∈ (range (2 * m + 2)).filter (fun j : ℕ ↦ b (j : ZMod q)),
+          4 * (2 * m + 1).choose j) = 2 ^ (2 * m + 1)) ∧
+      z.card ≤ (2 ^ q - 2) * (q - 1) := by
+  obtain ⟨z, hm, hz⟩ := finite_ratio_rows_card_le (q := q) (1 / 4)
+    (by norm_num) (by norm_num) (by norm_num)
+  refine ⟨z, fun m ↦ (hm m).trans ?_, hz⟩
+  apply exists_congr
+  intro b
+  have he :
+      ((∑ j ∈ (range (2 * m + 2)).filter (fun j : ℕ ↦ b (j : ZMod q)),
+        4 * (2 * m + 1).choose j : ℕ) : ℝ) = 4 * residueWeight m b := by
+    push_cast
+    rw [residueWeight, mul_sum]
+  have ht : ((2 ^ (2 * m + 1) : ℕ) : ℝ) = (2 : ℝ) ^ (2 * m + 1) := by push_cast; rfl
+  constructor
+  · intro h
+    have hcast : ((∑ j ∈ (range (2 * m + 2)).filter (fun j : ℕ ↦ b (j : ZMod q)),
+        4 * (2 * m + 1).choose j : ℕ) : ℝ) = ((2 ^ (2 * m + 1) : ℕ) : ℝ) := by
+      rw [he, ht, h]
+      ring
+    exact_mod_cast hcast
+  · intro h
+    have hc := congrArg (fun n : ℕ ↦ (n : ℝ)) h
+    rw [he, ht] at hc
+    linarith
 
 /-- For a fixed period, eventually no odd Pascal row has a quarter-weight block
 that is a union of residue classes. The pattern of residue classes can vary with the row. -/
@@ -154,22 +269,13 @@ theorem eventually_no_periodic_quarter :
     ∀ᶠ m : ℕ in atTop, ∀ b : ZMod q → Bool,
       (∑ j ∈ (range (2 * m + 2)).filter (fun j : ℕ => b (j : ZMod q)),
         4 * (2 * m + 1).choose j) ≠ 2 ^ (2 * m + 1) := by
-  filter_upwards [eventually_all.mpr (fun b => no_balance_eventually (q := q) b)] with m hm
-  intro b h
-  let shifted : ZMod q → Bool := fun a => b (a + (m : ZMod q))
-  have h' := hm shifted
-  apply h'
-  have hCast : (∑ j ∈ (range (2 * m + 2)).filter (fun j : ℕ => b (j : ZMod q)),
-      (4 : ℝ) * ((2 * m + 1).choose j : ℝ)) = 2 ^ (2 * m + 1) := by exact_mod_cast h
-  have hTotal : (∑ j ∈ range (2 * m + 2), ((2 * m + 1).choose j : ℝ)) =
-      2 ^ (2 * m + 1) := by exact_mod_cast Nat.sum_range_choose (2 * m + 1)
-  rw [sum_filter] at hCast
-  rw [← sub_eq_zero.mpr (hCast.trans hTotal.symm), ← sum_sub_distrib]
-  apply sum_congr rfl
-  intro j hj
-  simp only [signs, shifted, sub_add_cancel]
-  split <;> ring
+  obtain ⟨z, hz, _⟩ := finite_quarter_rows_card_le (q := q)
+  filter_upwards [eventually_gt_atTop (z.sup id)] with m hm b hb
+  exact hm.not_ge (Finset.le_sup (f := id) ((hz m).mpr ⟨b, hb⟩))
 
 end A397501Periodic
 
 #print axioms A397501Periodic.eventually_no_periodic_quarter
+
+#print axioms A397501Periodic.finite_ratio_rows_card_le
+#print axioms A397501Periodic.finite_quarter_rows_card_le
